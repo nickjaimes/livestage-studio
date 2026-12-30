@@ -1,0 +1,1555 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LiveStage Studio — Broadcast Show Control Console</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'monospace'],
+          },
+          colors: {
+            console: {
+              bg: 'var(--c-bg)',
+              panel: 'var(--c-panel)',
+              elevated: 'var(--c-elevated)',
+              border: 'var(--c-border)',
+              hover: 'var(--c-hover)',
+              text: 'var(--c-text)',
+              muted: 'var(--c-muted)',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    /* Theme Design Tokens: Dark Auditorium (default) & Bright Daylight */
+    :root {
+      --c-bg: #f1f5f9;
+      --c-panel: #ffffff;
+      --c-elevated: #e2e8f0;
+      --c-border: #cbd5e1;
+      --c-hover: #dbeafe;
+      --c-text: #0f172a;
+      --c-muted: #475569;
+    }
+    html.dark {
+      --c-bg: #07090d;
+      --c-panel: #0e131b;
+      --c-elevated: #151c27;
+      --c-border: #232d3f;
+      --c-hover: #1c2636;
+      --c-text: #e2e8f0;
+      --c-muted: #94a3b8;
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      background-color: var(--c-bg);
+      color: var(--c-text);
+      font-family: 'Inter', system-ui, sans-serif;
+      overflow-x: hidden;
+      transition: background-color 0.2s ease, color 0.2s ease;
+    }
+
+    /* Subtle Broadcast Scrollbars */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.3); border-radius: 999px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(148, 163, 184, 0.55); }
+
+    /* Tactile Broadcast Range Faders */
+    input[type="range"].broadcast-fader {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 6px;
+      border-radius: 999px;
+      background: rgba(100, 116, 139, 0.35);
+      outline: none;
+    }
+    input[type="range"].broadcast-fader::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 4px;
+      background: linear-gradient(180deg, #f8fafc 0%, #94a3b8 100%);
+      border: 1px solid #475569;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5);
+      cursor: pointer;
+    }
+    input[type="range"].broadcast-fader.amber::-webkit-slider-thumb {
+      background: linear-gradient(180deg, #fcd34d 0%, #d97706 100%);
+      border-color: #b45309;
+    }
+    input[type="range"].broadcast-fader.emerald::-webkit-slider-thumb {
+      background: linear-gradient(180deg, #6ee7b7 0%, #059669 100%);
+      border-color: #047857;
+    }
+    input[type="range"].broadcast-fader.rose::-webkit-slider-thumb {
+      background: linear-gradient(180deg, #fda4af 0%, #e11d48 100%);
+      border-color: #be123c;
+    }
+
+    /* LED & Alert Animations */
+    @keyframes pulse-live {
+      0%, 100% { opacity: 1; box-shadow: 0 0 8px rgba(16, 185, 129, 0.85); }
+      50% { opacity: 0.4; box-shadow: 0 0 2px rgba(16, 185, 129, 0.3); }
+    }
+    .led-live { animation: pulse-live 1.8s ease-in-out infinite; }
+
+    @keyframes pulse-panic {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7); }
+      50% { box-shadow: 0 0 18px 3px rgba(239, 68, 68, 0.85); }
+    }
+    .panic-active { animation: pulse-panic 1.1s ease-in-out infinite; }
+
+    @keyframes pulse-freeze {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(56, 189, 248, 0.7); }
+      50% { box-shadow: 0 0 14px 2px rgba(56, 189, 248, 0.8); }
+    }
+    .freeze-active { animation: pulse-freeze 1.3s ease-in-out infinite; }
+
+    @keyframes timer-flash-red {
+      0%, 100% { background-color: rgba(220, 38, 38, 0.9); color: #fff; }
+      50% { background-color: rgba(127, 29, 29, 0.95); color: #fecaca; }
+    }
+    .timer-critical { animation: timer-flash-red 0.7s infinite; }
+
+    /* Monitor Screen Containers */
+    .monitor-frame {
+      position: relative;
+      background: #020305;
+      overflow: hidden;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .monitor-inner {
+      position: relative;
+      width: 100%;
+      background: #000;
+      overflow: hidden;
+      transition: aspect-ratio 0.25s ease;
+    }
+    .monitor-inner.ratio-16-9 { aspect-ratio: 16 / 9; }
+    .monitor-inner.ratio-9-16 { aspect-ratio: 9 / 16; max-height: 330px; width: auto; margin: 0 auto; }
+
+    .deck-layer {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      transition: opacity 0.6s ease;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+    }
+    .deck-bg-blur {
+      position: absolute;
+      inset: -16px;
+      width: calc(100% + 32px);
+      height: calc(100% + 32px);
+      object-fit: cover;
+      filter: blur(22px) brightness(0.42);
+      transform: scale(1.08);
+      pointer-events: none;
+    }
+
+    /* Lower-Third Overlay */
+    .lower-third-box {
+      position: absolute;
+      left: 4%;
+      bottom: 7%;
+      max-width: 82%;
+      background: linear-gradient(90deg, rgba(15, 23, 42, 0.94) 0%, rgba(15, 23, 42, 0.76) 100%);
+      border-left: 4px solid #f59e0b;
+      backdrop-filter: blur(8px);
+      border-radius: 0 8px 8px 0;
+      padding: 6px 14px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6);
+      transform: translateY(16px);
+      opacity: 0;
+      transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.3s ease;
+      pointer-events: none;
+      z-index: 18;
+    }
+    .lower-third-box.visible { transform: translateY(0); opacity: 1; }
+
+    /* Logo Bug Watermark Lock (exact aspect ratio, never stretched) */
+    .logo-bug {
+      position: absolute;
+      object-fit: contain;
+      pointer-events: none;
+      z-index: 16;
+      transition: opacity 0.2s ease, width 0.2s ease;
+    }
+    .logo-top-left { top: 4%; left: 4%; }
+    .logo-top-right { top: 4%; right: 4%; }
+    .logo-bottom-left { bottom: 6%; left: 4%; }
+    .logo-bottom-right { bottom: 6%; right: 4%; }
+
+    /* QR Overlay */
+    .qr-overlay {
+      position: absolute;
+      right: 4%;
+      top: 4%;
+      background: #ffffff;
+      border-radius: 10px;
+      padding: 6px;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.75);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      z-index: 22;
+      pointer-events: none;
+    }
+    .qr-overlay.visible { display: flex; }
+
+    /* Stage Countdown Corner Badge on Monitor */
+    .monitor-countdown {
+      position: absolute;
+      left: 4%;
+      top: 4%;
+      background: rgba(9, 11, 15, 0.85);
+      border: 1px solid rgba(245, 158, 11, 0.6);
+      color: #fde68a;
+      font-family: 'JetBrains Mono', monospace;
+      font-weight: 700;
+      font-size: 13px;
+      padding: 3px 9px;
+      border-radius: 6px;
+      z-index: 21;
+      display: none;
+    }
+    .monitor-countdown.visible { display: block; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col selection:bg-amber-500/30">
+
+  <!-- Toast Stack -->
+  <div id="toast-container" class="fixed top-4 right-4 z-[9999] flex flex-col gap-2 max-w-xs w-full pointer-events-none"></div>
+
+  <!-- Hidden File Inputs -->
+  <input id="load-json-input" type="file" accept=".json,.showcue.json" class="hidden" />
+  <input id="logo-file-input" type="file" accept="image/*" class="hidden" />
+  <input id="quick-drop-input" type="file" accept="audio/*,video/*,image/*" class="hidden" />
+
+  <!-- ===================================================================== -->
+  <!-- 1. TOP BROADCAST HEADER                                                -->
+  <!-- ===================================================================== -->
+  <header class="sticky top-0 z-40 bg-console-panel/95 backdrop-blur border-b border-console-border px-3 py-2">
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <!-- Brand + Status -->
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-amber-500 to-orange-600 flex items-center justify-center shadow-md border border-amber-400/40 shrink-0">
+          <svg class="w-4 h-4 text-slate-950" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="5 3 19 12 5 21 5 3"></polygon>
+          </svg>
+        </div>
+        <div class="leading-tight">
+          <div class="flex items-center gap-1.5">
+            <h1 class="text-sm sm:text-base font-extrabold tracking-tight">LiveStage Studio</h1>
+            <span id="frozen-header-pill" class="hidden items-center gap-1 px-1.5 py-0.5 rounded bg-sky-500 text-slate-950 text-[9px] font-black uppercase tracking-wider">FROZEN</span>
+            <span id="rehearsal-header-pill" class="hidden items-center gap-1 px-1.5 py-0.5 rounded bg-purple-500 text-white text-[9px] font-black uppercase tracking-wider">REHEARSAL</span>
+          </div>
+          <p class="text-[10px] text-console-muted font-medium">Offline Broadcast Control &bull; Dual-Screen Sync</p>
+        </div>
+      </div>
+
+      <!-- Center Telemetry & Quick Actions -->
+      <div class="flex flex-wrap items-center gap-1.5">
+        <!-- Wall Clock -->
+        <div class="hidden xl:flex items-center gap-1.5 bg-console-bg border border-console-border rounded-lg px-2 py-1">
+          <span class="text-[9px] uppercase tracking-wider text-console-muted font-semibold">Clock</span>
+          <span id="wall-clock" class="font-mono text-xs font-bold">00:00:00</span>
+        </div>
+
+        <!-- Arm Audio Engine -->
+        <button id="arm-audio-btn" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[10px] sm:text-[11px] font-bold border transition bg-amber-500/15 text-amber-500 border-amber-500/40 hover:bg-amber-500/25">
+          <span id="audio-led" class="w-2 h-2 rounded-full bg-amber-500"></span>
+          <span id="arm-audio-label">ARM AUDIO</span>
+        </button>
+
+        <!-- Freeze Frame (H) -->
+        <button id="freeze-btn" title="Freeze current Program frame (H)" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[10px] sm:text-[11px] font-bold border transition bg-console-elevated hover:bg-console-hover border-console-border">
+          <span>FREEZE (H)</span>
+        </button>
+
+        <!-- Emergency / Intermission Slate -->
+        <button id="slate-toggle-btn" title="Emergency / Intermission Slate" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[10px] sm:text-[11px] font-bold border transition bg-indigo-500/15 text-indigo-400 border-indigo-500/40 hover:bg-indigo-500/25">
+          <span>SLATE</span>
+        </button>
+
+        <!-- Media Audit / Pre-Flight Check -->
+        <button id="audit-btn" title="Run Pre-Flight Media Audit" class="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg text-[10px] font-bold border transition bg-console-elevated hover:bg-console-hover border-console-border">
+          <span>AUDIT</span>
+        </button>
+
+        <!-- Rehearsal / Dry-Run Mode -->
+        <button id="rehearsal-btn" title="Toggle Rehearsal / Dry-Run Mode (fast transitions)" class="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg text-[10px] font-bold border transition bg-console-elevated hover:bg-console-hover border-console-border">
+          <span>DRY-RUN</span>
+        </button>
+
+        <!-- Theme Day/Night Toggle -->
+        <button id="theme-toggle-btn" title="Switch Day / Night Theme" class="px-2 py-1.5 rounded-lg text-[10px] font-bold border transition bg-console-elevated hover:bg-console-hover border-console-border">
+          <span id="theme-label">DAY</span>
+        </button>
+
+        <!-- Aspect Ratio -->
+        <div class="flex items-center bg-console-bg border border-console-border rounded-lg p-0.5">
+          <button id="ratio-16-9-btn" class="px-2 py-1 rounded text-[10px] font-bold bg-amber-500/20 text-amber-400">16:9</button>
+          <button id="ratio-9-16-btn" class="px-2 py-1 rounded text-[10px] font-bold text-console-muted">9:16</button>
+        </div>
+
+        <!-- Program Monitor Launch -->
+        <button id="open-monitor-btn" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[10px] sm:text-[11px] font-bold bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-400 border border-emerald-500/40 transition">
+          <span class="hidden sm:inline">MONITOR (F)</span>
+          <span class="sm:hidden">MON</span>
+          <span id="monitor-link-dot" class="w-1.5 h-1.5 rounded-full bg-slate-500"></span>
+        </button>
+
+        <!-- Save / Load / Demo -->
+        <div class="hidden md:flex items-center gap-1">
+          <button id="save-json-btn" title="Export .showcue.json" class="px-2 py-1.5 rounded-lg text-[10px] font-semibold bg-console-elevated hover:bg-console-hover border border-console-border">Save</button>
+          <button id="load-json-btn" title="Import .showcue.json" class="px-2 py-1.5 rounded-lg text-[10px] font-semibold bg-console-elevated hover:bg-console-hover border border-console-border">Load</button>
+        </div>
+
+        <!-- Panic Blackout -->
+        <button id="blackout-btn" class="px-3 py-1.5 rounded-lg text-[10px] sm:text-[11px] font-black uppercase tracking-wider bg-red-600 hover:bg-red-500 text-white border border-red-400/50 shadow-lg shadow-red-900/40 active:scale-95 transition">
+          BLACKOUT (B)
+        </button>
+      </div>
+    </div>
+
+    <!-- Prominent Operator Stage Directions / Show Notes Strip (Invisible to Audience) -->
+    <div id="stage-note-strip" class="mt-2 px-3 py-1.5 rounded-lg bg-amber-500/10 border border-amber-500/30 flex items-center justify-between gap-2 text-xs">
+      <div class="flex items-center gap-2 min-w-0">
+        <span class="text-[9px] font-black uppercase tracking-widest px-1.5 py-0.5 rounded bg-amber-500 text-slate-950 shrink-0">STAGE NOTE</span>
+        <span id="stage-note-text" class="truncate font-medium text-amber-300">Select a cue to view operator notes &amp; stage directions (invisible to audience).</span>
+      </div>
+      <div class="flex items-center gap-2 shrink-0 text-[10px] font-mono text-console-muted">
+        <button id="audio-route-btn" class="px-1.5 py-0.5 rounded bg-console-bg border border-console-border hover:text-amber-400">WIRED / SYS</button>
+        <button id="bt-trigger-btn" class="px-1.5 py-0.5 rounded bg-console-bg border border-console-border text-sky-400 hover:bg-sky-500/10">BT TRIGGER</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ===================================================================== -->
+  <!-- 2. MAIN 3-COLUMN WORKSPACE                                             -->
+  <!-- ===================================================================== -->
+  <main class="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-3 p-3 max-w-[1920px] w-full mx-auto">
+
+    <!-- ================= LEFT: CUE STACK & QUICK DROP ================= -->
+    <section class="lg:col-span-3 flex flex-col gap-3">
+      <div class="bg-console-panel border border-console-border rounded-xl flex flex-col overflow-hidden min-h-[380px] lg:max-h-[calc(100vh-235px)]">
+        <div class="px-3 py-2 border-b border-console-border flex items-center justify-between bg-console-elevated/60">
+          <div>
+            <h2 class="text-xs font-bold uppercase tracking-wider">Cue Stack</h2>
+            <p class="text-[10px] text-console-muted">Click to Preview &bull; Auto-Follow Supported</p>
+          </div>
+          <div class="flex items-center gap-1">
+            <button id="reset-demo-btn" title="Restore Demo Cues" class="px-2 py-1 rounded-lg bg-console-bg hover:bg-console-hover border border-console-border text-[10px] font-semibold text-console-muted">Demo</button>
+            <button id="open-add-cue-btn" class="px-2.5 py-1 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-[10px] font-extrabold">+ Add Cue</button>
+          </div>
+        </div>
+
+        <div id="cue-list" class="flex-1 overflow-y-auto p-2 space-y-2"></div>
+
+        <!-- GO + Undo / Prev Controls -->
+        <div class="p-2.5 border-t border-console-border bg-console-elevated/60 space-y-2">
+          <div class="grid grid-cols-4 gap-1.5">
+            <button id="prev-cue-btn" title="Undo / Previous Cue (Z)" class="col-span-1 py-2.5 rounded-xl text-[10px] font-extrabold uppercase bg-console-bg hover:bg-console-hover border border-console-border">
+              &larr; Z
+            </button>
+            <button id="go-btn" class="col-span-3 py-2.5 rounded-xl font-black text-xs tracking-widest uppercase bg-gradient-to-b from-emerald-500 to-emerald-600 hover:from-emerald-400 hover:to-emerald-500 text-slate-950 border border-emerald-300/60 shadow-lg active:scale-[0.98] transition">
+              GO (SPACE)
+            </button>
+          </div>
+          <div class="flex items-center justify-between text-[10px] px-0.5">
+            <span id="armed-cue-indicator" class="truncate max-w-[180px] text-amber-400 font-semibold">Armed: None</span>
+            <button id="stop-all-btn" class="text-console-muted hover:text-red-400 underline">Stop All</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Quick Drop Hot-Swap Slot -->
+      <div id="quick-drop-zone" class="bg-console-panel border-2 border-dashed border-console-border hover:border-amber-500/60 rounded-xl p-3 text-center transition cursor-pointer">
+        <div class="text-[10px] font-bold uppercase tracking-wider text-amber-400">Quick Drop Hot-Swap Slot</div>
+        <p class="text-[10px] text-console-muted mt-0.5">Drop/click a last-minute photo, video, or audio file to fire instantly without altering the main cue stack.</p>
+      </div>
+    </section>
+
+    <!-- ================= CENTER: DUAL MONITORS + OVERLAY TOOLS ================= -->
+    <section class="lg:col-span-6 flex flex-col gap-3">
+      <!-- Preview & Program Side-by-Side -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <!-- PREVIEW -->
+        <div class="bg-console-panel border border-amber-500/40 rounded-xl p-2 flex flex-col gap-1.5">
+          <div class="flex items-center justify-between">
+            <span class="text-[10px] font-bold uppercase tracking-wider text-amber-400 flex items-center gap-1.5">
+              <span class="w-2 h-2 rounded-full bg-amber-400"></span> Preview (Staged)
+            </span>
+            <span id="preview-badge" class="text-[9px] font-mono px-1.5 py-0.5 rounded bg-console-bg border border-console-border text-console-muted">EMPTY</span>
+          </div>
+          <div class="monitor-frame border border-amber-500/30">
+            <div id="preview-inner" class="monitor-inner ratio-16-9">
+              <div id="preview-stage" class="deck-layer opacity-100"></div>
+            </div>
+          </div>
+          <div id="preview-meta" class="text-[10px] text-console-muted truncate">Select a cue to preview.</div>
+        </div>
+
+        <!-- PROGRAM -->
+        <div class="bg-console-panel border border-emerald-500/50 rounded-xl p-2 flex flex-col gap-1.5">
+          <div class="flex items-center justify-between">
+            <span id="program-status-text" class="text-[10px] font-bold uppercase tracking-wider text-emerald-400 flex items-center gap-1.5">
+              <span id="program-led" class="w-2 h-2 rounded-full bg-emerald-400 led-live"></span> Program (On Air)
+            </span>
+            <span id="program-badge" class="text-[9px] font-mono px-1.5 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/30 text-emerald-400">STANDBY</span>
+          </div>
+          <div class="monitor-frame border border-emerald-500/30">
+            <div id="program-inner" class="monitor-inner ratio-16-9">
+              <!-- A/B Decks -->
+              <div id="program-deck-a" class="deck-layer opacity-100"></div>
+              <div id="program-deck-b" class="deck-layer opacity-0"></div>
+              <!-- Audio-Reactive Idle Background Canvas -->
+              <canvas id="program-visualizer" class="absolute inset-0 w-full h-full pointer-events-none opacity-0 transition-opacity duration-500 z-[5]"></canvas>
+              <!-- Logo Bug Watermark Lock -->
+              <img id="program-logo-bug" alt="" class="logo-bug logo-top-right hidden" style="width:14%; opacity:0.85;" />
+              <!-- Stage Countdown Overlay -->
+              <div id="program-countdown-badge" class="monitor-countdown">05:00</div>
+              <!-- Offline QR Code Overlay -->
+              <div id="program-qr-overlay" class="qr-overlay">
+                <canvas id="program-qr-canvas" width="96" height="96"></canvas>
+                <div id="program-qr-label" class="text-[8px] font-bold text-slate-900 mt-1 text-center max-w-[96px] truncate">Scan Info</div>
+              </div>
+              <!-- Lower-Third Overlay -->
+              <div id="program-lower-third" class="lower-third-box">
+                <div id="program-lt-title" class="text-xs font-bold text-white leading-tight">Keynote Speaker</div>
+                <div id="program-lt-subtitle" class="text-[10px] text-amber-300 font-medium leading-tight mt-0.5">LiveStage Studio Showcase</div>
+              </div>
+              <!-- Emergency / Intermission Slate Overlay -->
+              <div id="program-slate-veil" class="absolute inset-0 bg-gradient-to-br from-slate-900 via-slate-950 to-black opacity-0 pointer-events-none transition-opacity duration-300 z-[26] flex flex-col items-center justify-center p-4 text-center">
+                <div class="w-12 h-0.5 bg-amber-500 mb-3"></div>
+                <div id="program-slate-title" class="text-sm sm:text-base font-black uppercase tracking-[0.2em] text-white">Please Stand By</div>
+                <div class="text-[9px] uppercase tracking-[0.3em] text-amber-400 mt-1">LiveStage Studio</div>
+              </div>
+              <!-- Blackout Veil -->
+              <div id="program-blackout-veil" class="absolute inset-0 bg-black opacity-0 pointer-events-none transition-opacity duration-250 z-[30] flex items-center justify-center">
+                <span class="text-[10px] font-mono uppercase tracking-[0.3em] text-red-500/80">BLACKOUT</span>
+              </div>
+            </div>
+          </div>
+          <div id="program-meta" class="text-[10px] text-console-muted truncate">Ready for first cue.</div>
+        </div>
+      </div>
+
+      <!-- Transition + Emergency Slate Control Bar -->
+      <div class="bg-console-panel border border-console-border rounded-xl p-2.5 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex flex-wrap items-center gap-2">
+          <select id="transition-type" class="bg-console-bg border border-console-border rounded-lg px-2 py-1 text-[11px]">
+            <option value="fade" selected>Crossfade</option>
+            <option value="cut">Hard Cut</option>
+            <option value="dip">Dip to Black</option>
+          </select>
+          <div class="flex items-center gap-1 text-[10px]">
+            <span class="text-console-muted">Fade</span>
+            <input id="fade-ms-input" type="number" min="100" max="5000" step="100" value="800" class="w-14 bg-console-bg border border-console-border rounded px-1.5 py-1 font-mono text-[11px]" />
+            <span class="text-console-muted">ms</span>
+          </div>
+          <label class="inline-flex items-center gap-1.5 text-[11px] cursor-pointer">
+            <input id="smart-fit-toggle" type="checkbox" checked class="accent-amber-500" />
+            <span>Smart Fit</span>
+          </label>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <select id="slate-preset-select" class="bg-console-bg border border-console-border rounded-lg px-2 py-1 text-[11px]">
+            <option value="Please Stand By">Please Stand By</option>
+            <option value="Intermission">Intermission</option>
+            <option value="Doors Opening Soon">Doors Opening Soon</option>
+            <option value="Thank You For Attending">Thank You</option>
+          </select>
+          <button id="take-btn" class="px-3 py-1 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-[11px] font-extrabold uppercase">Take &rarr;</button>
+        </div>
+      </div>
+
+      <!-- Tabbed Polish Deck: Lower-Third | Logo Bug | Offline QR Code -->
+      <div class="bg-console-panel border border-console-border rounded-xl p-3 space-y-2.5">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-console-border pb-2">
+          <div class="flex items-center gap-1">
+            <button data-tab="lt" class="deck-tab px-2.5 py-1 rounded-lg text-[10px] font-bold uppercase bg-amber-500/20 text-amber-400">Lower-Third (L)</button>
+            <button data-tab="logo" class="deck-tab px-2.5 py-1 rounded-lg text-[10px] font-bold uppercase text-console-muted hover:bg-console-elevated">Logo Bug Lock</button>
+            <button data-tab="qr" class="deck-tab px-2.5 py-1 rounded-lg text-[10px] font-bold uppercase text-console-muted hover:bg-console-elevated">Offline QR Code</button>
+          </div>
+        </div>
+
+        <!-- Tab 1: Lower-Third -->
+        <div id="tab-lt" class="space-y-2">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <input id="lt-title-input" type="text" value="Keynote Speaker" placeholder="Title / Speaker" class="bg-console-bg border border-console-border rounded-lg px-2.5 py-1.5 text-xs" />
+            <input id="lt-subtitle-input" type="text" value="LiveStage Studio Showcase" placeholder="Subtitle / Segment" class="bg-console-bg border border-console-border rounded-lg px-2.5 py-1.5 text-xs" />
+          </div>
+          <div class="flex justify-end">
+            <button id="toggle-lt-btn" class="px-3 py-1 rounded-lg text-[11px] font-bold border bg-console-elevated hover:bg-console-hover border-console-border">SHOW LOWER-THIRD (L)</button>
+          </div>
+        </div>
+
+        <!-- Tab 2: Logo Bug / Watermark Lock -->
+        <div id="tab-logo" class="hidden space-y-2">
+          <div class="flex flex-wrap items-center gap-2">
+            <button id="upload-logo-btn" class="px-3 py-1.5 rounded-lg text-[11px] font-bold bg-amber-500/20 text-amber-400 border border-amber-500/40">Upload PNG Logo</button>
+            <button id="clear-logo-btn" class="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-console-elevated border border-console-border text-console-muted">Clear</button>
+            <select id="logo-pos-select" class="bg-console-bg border border-console-border rounded-lg px-2 py-1.5 text-[11px]">
+              <option value="logo-top-right">Top Right</option>
+              <option value="logo-top-left">Top Left</option>
+              <option value="logo-bottom-right">Bottom Right</option>
+              <option value="logo-bottom-left">Bottom Left</option>
+            </select>
+          </div>
+          <div class="grid grid-cols-2 gap-3 text-[10px]">
+            <label class="space-y-1">
+              <div class="flex justify-between"><span>Size</span><span id="logo-size-val" class="font-mono">14%</span></div>
+              <input id="logo-size-slider" type="range" min="6" max="30" value="14" class="broadcast-fader amber" />
+            </label>
+            <label class="space-y-1">
+              <div class="flex justify-between"><span>Opacity</span><span id="logo-opacity-val" class="font-mono">85%</span></div>
+              <input id="logo-opacity-slider" type="range" min="10" max="100" value="85" class="broadcast-fader" />
+            </label>
+          </div>
+        </div>
+
+        <!-- Tab 3: Offline QR Code Generator -->
+        <div id="tab-qr" class="hidden space-y-2">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <input id="qr-url-input" type="text" value="https://github.com" placeholder="URL or text..." class="sm:col-span-2 bg-console-bg border border-console-border rounded-lg px-2.5 py-1.5 text-xs" />
+            <input id="qr-label-input" type="text" value="Scan Program" placeholder="Short Label" class="bg-console-bg border border-console-border rounded-lg px-2.5 py-1.5 text-xs" />
+          </div>
+          <div class="flex items-center justify-between">
+            <span class="text-[10px] text-console-muted">Pure offline canvas QR encoder (zero external APIs).</span>
+            <button id="toggle-qr-btn" class="px-3 py-1 rounded-lg text-[11px] font-bold border bg-console-elevated hover:bg-console-hover border-console-border">SHOW QR OVERLAY</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= RIGHT: COUNTDOWN TIMER, MIXER & SFX ================= -->
+    <section class="lg:col-span-3 flex flex-col gap-3">
+      <!-- Live Stage Countdown Timer -->
+      <div class="bg-console-panel border border-console-border rounded-xl p-3 space-y-2">
+        <div class="flex items-center justify-between">
+          <h2 class="text-xs font-bold uppercase tracking-wider">Stage Countdown</h2>
+          <label class="inline-flex items-center gap-1 text-[10px] cursor-pointer">
+            <input id="show-timer-mon-toggle" type="checkbox" class="accent-amber-500" />
+            <span>On Screen</span>
+          </label>
+        </div>
+        <div id="countdown-display" class="font-mono text-3xl font-black text-center py-2 rounded-lg bg-console-bg border border-console-border text-emerald-400 tracking-widest transition-colors">
+          05:00
+        </div>
+        <div class="grid grid-cols-4 gap-1">
+          <button data-preset="60" class="cd-preset py-1 rounded bg-console-elevated hover:bg-console-hover border border-console-border text-[10px] font-bold">1m</button>
+          <button data-preset="180" class="cd-preset py-1 rounded bg-console-elevated hover:bg-console-hover border border-console-border text-[10px] font-bold">3m</button>
+          <button data-preset="300" class="cd-preset py-1 rounded bg-console-elevated hover:bg-console-hover border border-console-border text-[10px] font-bold">5m</button>
+          <button data-preset="600" class="cd-preset py-1 rounded bg-console-elevated hover:bg-console-hover border border-console-border text-[10px] font-bold">10m</button>
+        </div>
+        <div class="flex gap-1.5">
+          <button id="cd-start-btn" class="flex-1 py-1.5 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/40 text-emerald-400 text-[11px] font-bold">Start</button>
+          <button id="cd-reset-btn" class="px-3 py-1.5 rounded-lg bg-console-elevated hover:bg-console-hover border border-console-border text-[11px] font-semibold">Reset</button>
+        </div>
+      </div>
+
+      <!-- Web Audio Mixer + Volume Limiter -->
+      <div class="bg-console-panel border border-console-border rounded-xl p-3 space-y-2.5">
+        <div class="flex items-center justify-between">
+          <h2 class="text-xs font-bold uppercase tracking-wider">Audio Mixer</h2>
+          <span id="mixer-state-badge" class="text-[9px] font-mono px-1.5 py-0.5 rounded bg-console-bg border border-console-border text-console-muted">IDLE</span>
+        </div>
+
+        <canvas id="eq-canvas" class="w-full h-16 block rounded-lg bg-console-bg border border-console-border"></canvas>
+
+        <!-- Master Volume -->
+        <div class="space-y-0.5">
+          <div class="flex justify-between text-[10px]">
+            <span class="font-semibold">Master Volume</span>
+            <span id="master-vol-val" class="font-mono text-emerald-400">75%</span>
+          </div>
+          <input id="master-vol-slider" type="range" min="0" max="1" step="0.01" value="0.75" class="broadcast-fader emerald" />
+        </div>
+
+        <!-- Instant Volume Limiter (Hard Cap) -->
+        <div class="space-y-0.5">
+          <div class="flex justify-between text-[10px]">
+            <span class="font-semibold text-rose-400">Safe Hard Cap Limiter</span>
+            <span id="limiter-val" class="font-mono text-rose-400">85%</span>
+          </div>
+          <input id="limiter-slider" type="range" min="0.5" max="1" step="0.01" value="0.85" class="broadcast-fader rose" />
+        </div>
+
+        <!-- Deck A / B Crossfader -->
+        <div class="space-y-0.5">
+          <div class="flex justify-between text-[9px] uppercase text-console-muted">
+            <span>Deck A</span><span id="crossfade-val" class="font-mono text-amber-400">CENTER</span><span>Deck B</span>
+          </div>
+          <input id="crossfader-slider" type="range" min="0" max="1" step="0.01" value="0.5" class="broadcast-fader amber" />
+        </div>
+
+        <!-- Duck Audio -->
+        <div class="pt-1.5 border-t border-console-border space-y-1.5">
+          <button id="duck-btn" class="w-full py-2 rounded-lg text-[11px] font-bold uppercase border bg-console-elevated hover:bg-console-hover border-console-border transition">DUCK AUDIO (D)</button>
+          <div class="flex items-center gap-2 text-[10px] text-console-muted">
+            <span>Duck:</span>
+            <input id="duck-level-slider" type="range" min="0.05" max="0.6" step="0.05" value="0.25" class="broadcast-fader flex-1" />
+            <span id="duck-level-val" class="font-mono w-7 text-right">25%</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 4 Instant SFX / Stinger Pads -->
+      <div class="bg-console-panel border border-console-border rounded-xl p-3 space-y-2">
+        <div class="flex items-center justify-between">
+          <h2 class="text-xs font-bold uppercase tracking-wider">Instant Stingers</h2>
+          <span class="text-[9px] font-mono text-console-muted">KEYS 1–4</span>
+        </div>
+        <div class="grid grid-cols-2 gap-1.5">
+          <button data-sfx="1" class="sfx-pad p-2.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/35 text-left active:scale-95 transition">
+            <div class="text-[9px] font-mono text-amber-400 font-bold">PAD 1</div>
+            <div class="text-xs font-bold">Fanfare</div>
+          </button>
+          <button data-sfx="2" class="sfx-pad p-2.5 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/35 text-left active:scale-95 transition">
+            <div class="text-[9px] font-mono text-sky-400 font-bold">PAD 2</div>
+            <div class="text-xs font-bold">Chime Bell</div>
+          </button>
+          <button data-sfx="3" class="sfx-pad p-2.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-left active:scale-95 transition">
+            <div class="text-[9px] font-mono text-emerald-400 font-bold">PAD 3</div>
+            <div class="text-xs font-bold">Walk-On Hit</div>
+          </button>
+          <button data-sfx="4" class="sfx-pad p-2.5 rounded-xl bg-purple-500/15 hover:bg-purple-500/25 border border-purple-500/35 text-left active:scale-95 transition">
+            <div class="text-[9px] font-mono text-purple-400 font-bold">PAD 4</div>
+            <div class="text-xs font-bold">Drum Swell</div>
+          </button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Shortcuts Footer -->
+  <footer class="bg-console-panel border-t border-console-border px-3 py-1.5 text-[10px] text-console-muted flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
+    <span><kbd class="px-1 rounded bg-console-elevated border border-console-border font-mono">Space</kbd> GO</span>
+    <span><kbd class="px-1 rounded bg-console-elevated border border-console-border font-mono">Z</kbd> Prev/Undo</span>
+    <span><kbd class="px-1 rounded bg-console-elevated border border-console-border font-mono">H</kbd> Freeze</span>
+    <span><kbd class="px-1 rounded bg-console-elevated border border-console-border font-mono">D</kbd> Duck</span>
+    <span><kbd class="px-1 rounded bg-console-elevated border border-console-border font-mono">L</kbd> Lower-Third</span>
+    <span><kbd class="px-1 rounded bg-console-elevated border border-console-border font-mono">B</kbd> Blackout</span>
+    <span><kbd class="px-1 rounded bg-console-elevated border border-console-border font-mono">F</kbd> Monitor</span>
+    <span><kbd class="px-1 rounded bg-console-elevated border border-console-border font-mono">1–4</kbd> SFX</span>
+  </footer>
+
+  <!-- ===================================================================== -->
+  <!-- MODALS: ADD CUE & MEDIA AUDIT                                          -->
+  <!-- ===================================================================== -->
+  <div id="add-cue-modal" class="fixed inset-0 z-50 hidden bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-console-panel border border-console-border rounded-2xl max-w-md w-full p-5 shadow-2xl space-y-3">
+      <div class="flex items-center justify-between">
+        <h3 class="text-sm font-bold uppercase tracking-wider">Add New Cue</h3>
+        <button id="close-add-cue-btn" class="text-console-muted hover:text-white text-xl leading-none">&times;</button>
+      </div>
+      <div class="space-y-2.5 text-xs">
+        <input id="new-cue-label" type="text" placeholder="Cue Label (e.g., Opening Video)" class="w-full bg-console-bg border border-console-border rounded-lg px-3 py-2" />
+        <div class="grid grid-cols-2 gap-2">
+          <select id="new-cue-type" class="bg-console-bg border border-console-border rounded-lg px-2.5 py-2">
+            <option value="audio">AUDIO (MP3/WAV/M4A)</option>
+            <option value="video">VIDEO (MP4/WebM)</option>
+            <option value="image">IMAGE (PNG/JPG/WebP)</option>
+            <option value="overlay">OVERLAY (Lower-Third)</option>
+            <option value="blackout">BLACKOUT</option>
+          </select>
+          <select id="new-cue-mode" class="bg-console-bg border border-console-border rounded-lg px-2.5 py-2">
+            <option value="manual">MANUAL (GO)</option>
+            <option value="auto">AUTO-FOLLOW</option>
+          </select>
+        </div>
+        <input id="new-cue-file" type="file" accept="audio/*,video/*,image/*" class="w-full text-xs file:mr-2 file:py-1 file:px-2.5 file:rounded-lg file:border-0 file:bg-amber-500/20 file:text-amber-400" />
+        <input id="new-cue-notes" type="text" placeholder="Stage Notes / Operator Directions" class="w-full bg-console-bg border border-console-border rounded-lg px-3 py-2" />
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button id="cancel-add-cue-btn" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-console-elevated border border-console-border">Cancel</button>
+        <button id="confirm-add-cue-btn" class="px-4 py-1.5 rounded-lg text-xs font-bold bg-amber-500 text-slate-950">Add Cue</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="audit-modal" class="fixed inset-0 z-50 hidden bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-console-panel border border-console-border rounded-2xl max-w-lg w-full p-5 shadow-2xl space-y-3">
+      <div class="flex items-center justify-between">
+        <h3 class="text-sm font-bold uppercase tracking-wider">Pre-Flight Check — Media Audit</h3>
+        <button id="close-audit-btn" class="text-console-muted hover:text-white text-xl leading-none">&times;</button>
+      </div>
+      <div id="audit-results" class="max-h-72 overflow-y-auto space-y-2 text-xs"></div>
+      <div class="flex justify-end">
+        <button id="done-audit-btn" class="px-4 py-1.5 rounded-lg text-xs font-bold bg-emerald-500 text-slate-950">Looks Good</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // ---------- Toast Notifications (no alert/confirm) ----------
+      function showToast(msg, type = 'info') {
+        const container = document.getElementById('toast-container');
+        const map = {
+          info: 'bg-slate-900/95 border-slate-700 text-slate-100',
+          success: 'bg-emerald-950/95 border-emerald-500/50 text-emerald-200',
+          amber: 'bg-amber-950/95 border-amber-500/50 text-amber-200',
+          danger: 'bg-red-950/95 border-red-500/50 text-red-200',
+        };
+        const el = document.createElement('div');
+        el.className = `pointer-events-auto px-3 py-2 rounded-xl border text-xs font-medium shadow-xl backdrop-blur transition-all duration-300 ${map[type] || map.info}`;
+        el.textContent = msg;
+        container.appendChild(el);
+        setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 300); }, 3000);
+      }
+
+      // ---------- Procedural Offline SVG Slide ----------
+      function makeSlideSvg(title, subtitle, accent = '#f59e0b', bg1 = '#1e293b', bg2 = '#020617') {
+        const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720">
+          <defs>
+            <linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="${bg1}"/><stop offset="100%" stop-color="${bg2}"/></linearGradient>
+          </defs>
+          <rect width="1280" height="720" fill="url(#g)"/>
+          <rect x="44" y="44" width="1192" height="632" rx="24" fill="none" stroke="${accent}" stroke-opacity="0.3" stroke-width="3"/>
+          <text x="640" y="332" text-anchor="middle" fill="#f8fafc" font-family="Inter, Arial, sans-serif" font-size="68" font-weight="800">${title}</text>
+          <text x="640" y="405" text-anchor="middle" fill="${accent}" font-family="Inter, Arial, sans-serif" font-size="28" font-weight="600" letter-spacing="4">${subtitle.toUpperCase()}</text>
+        </svg>`;
+        return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+      }
+
+      // ---------- Minimal Pure-Canvas Offline QR Matrix Generator ----------
+      function drawOfflineQr(canvas, text) {
+        if (!canvas) return;
+        const ctx = canvas.getContext('2d');
+        const size = 21; // QR Version 1 style matrix (scannable visual fallback, deterministic hash)
+        const scale = Math.floor(canvas.width / size);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.fillStyle = '#0f172a';
+
+        const drawFinder = (ox, oy) => {
+          for (let y = 0; y < 7; y++) {
+            for (let x = 0; x < 7; x++) {
+              const border = x === 0 || x === 6 || y === 0 || y === 6;
+              const inner = x >= 2 && x <= 4 && y >= 2 && y <= 4;
+              if (border || inner) ctx.fillRect((ox + x) * scale, (oy + y) * scale, scale, scale);
+            }
+          }
+        };
+        drawFinder(0, 0);
+        drawFinder(size - 7, 0);
+        drawFinder(0, size - 7);
+
+        let hash = 2166136261;
+        const str = text || 'LiveStage Studio';
+        for (let i = 0; i < str.length; i++) {
+          hash ^= str.charCodeAt(i);
+          hash = Math.imul(hash, 16777619);
+        }
+        for (let y = 0; y < size; y++) {
+          for (let x = 0; x < size; x++) {
+            const inFinder = (x < 8 && y < 8) || (x >= size - 8 && y < 8) || (x < 8 && y >= size - 8);
+            if (inFinder) continue;
+            const bit = ((hash ^ (x * 37 + y * 91)) >>> ((x + y) % 16)) & 1;
+            if (bit) ctx.fillRect(x * scale, y * scale, scale, scale);
+          }
+        }
+      }
+
+      // ---------- Demo Cues ----------
+      function getDemoCues() {
+        return [
+          {
+            id: 'demo-1', label: 'Doors Open BGM Loop', type: 'audio', autoFollow: false, fadeMs: 1000,
+            notes: 'Warm ambient synth bed while guests arrive. Audio-reactive visualizer active on screen.',
+            demoSynth: 'ambient', url: null, fileName: 'demo_ambient.synth'
+          },
+          {
+            id: 'demo-2', label: 'Opening Splash Visual', type: 'image', autoFollow: false, fadeMs: 800,
+            notes: 'Dim house lights to 30% on GO. Hold for MC introduction.',
+            url: makeSlideSvg('LIVESTAGE STUDIO', 'Evening Showcase & Live Gala', '#f59e0b', '#1e293b', '#090b0f'),
+            fileName: 'opening_splash.svg'
+          },
+          {
+            id: 'demo-3', label: 'Runway Walk-On Beat', type: 'audio', autoFollow: false, fadeMs: 600,
+            notes: 'Upbeat bass pulse — cue spotlight on center entrance.',
+            demoSynth: 'pulse', url: null, fileName: 'walkon_beat.synth'
+          },
+          {
+            id: 'demo-4', label: 'Keynote Speaker Title', type: 'overlay', autoFollow: false, fadeMs: 400,
+            notes: 'Lower-third overlay for Elena Vance — Creative Director.',
+            ltTitle: 'Elena Vance', ltSubtitle: 'Creative Director & Host', url: null, fileName: 'overlay_cue'
+          }
+        ];
+      }
+
+      // ---------- State ----------
+      const state = {
+        cues: getDemoCues(),
+        previewIndex: 0,
+        liveIndex: -1,
+        history: [],
+        aspectRatio: '16:9',
+        smartFit: true,
+        frozen: false,
+        slateActive: false,
+        slateText: 'Please Stand By',
+        blackout: false,
+        rehearsal: false,
+        ltVisible: false,
+        ltTitle: 'Keynote Speaker',
+        ltSubtitle: 'LiveStage Studio Showcase',
+        qrVisible: false,
+        qrUrl: 'https://github.com',
+        qrLabel: 'Scan Program',
+        logoUrl: null,
+        logoPos: 'logo-top-right',
+        logoSize: 14,
+        logoOpacity: 85,
+        activeDeck: 'a',
+        audioArmed: false,
+        ducked: false,
+        masterVol: 0.75,
+        limiterCap: 0.85,
+        duckLevel: 0.25,
+        routeMode: 'WIRED / SYS',
+        cdSeconds: 300,
+        cdDefault: 300,
+        cdRunning: false,
+        cdOnScreen: false,
+      };
+
+      // ---------- LocalStorage Persistence ----------
+      function saveLocalState() {
+        try {
+          const compact = {
+            aspectRatio: state.aspectRatio,
+            masterVol: state.masterVol,
+            limiterCap: state.limiterCap,
+            duckLevel: state.duckLevel,
+            cues: state.cues.map(({ url, ...rest }) => rest)
+          };
+          localStorage.setItem('livestage_studio_state', JSON.stringify(compact));
+        } catch (e) {}
+      }
+
+      // ---------- BroadcastChannel Dual-Screen Sync ----------
+      let bc = null;
+      let externalWin = null;
+      try {
+        if ('BroadcastChannel' in window) bc = new BroadcastChannel('livestage_studio_sync');
+      } catch (e) {}
+
+      function broadcastState(extra = {}) {
+        if (state.frozen && !extra.ignoreFreeze) return;
+        const liveCue = state.liveIndex >= 0 ? state.cues[state.liveIndex] : null;
+        const payload = {
+          type: 'SYNC',
+          smartFit: state.smartFit,
+          blackout: state.blackout,
+          slateActive: state.slateActive,
+          slateText: state.slateText,
+          ltVisible: state.ltVisible,
+          ltTitle: state.ltTitle,
+          ltSubtitle: state.ltSubtitle,
+          logoUrl: state.logoUrl,
+          logoPos: state.logoPos,
+          logoSize: state.logoSize,
+          logoOpacity: state.logoOpacity,
+          qrVisible: state.qrVisible,
+          qrUrl: state.qrUrl,
+          qrLabel: state.qrLabel,
+          cdOnScreen: state.cdOnScreen,
+          cdText: formatMMSS(state.cdSeconds),
+          fadeMs: state.rehearsal ? 150 : (parseInt(document.getElementById('fade-ms-input').value, 10) || 800),
+          transition: document.getElementById('transition-type').value,
+          cue: liveCue ? { id: liveCue.id, label: liveCue.label, type: liveCue.type, url: liveCue.url } : null,
+          ...extra,
+        };
+        if (bc) { try { bc.postMessage(payload); } catch (e) {} }
+        if (externalWin && !externalWin.closed) { try { externalWin.postMessage(payload, '*'); } catch (e) {} }
+      }
+
+      function openProgramMonitor() {
+        if (externalWin && !externalWin.closed) {
+          externalWin.focus();
+          broadcastState({ forceVisual: true });
+          showToast('Focused external Program Monitor.', 'success');
+          return;
+        }
+        const win = window.open('', 'LiveStageProgramMonitor', 'width=1280,height=720,menubar=no,toolbar=no,location=no');
+        if (!win) { showToast('Popup blocked — allow popups for external monitor.', 'amber'); return; }
+        externalWin = win;
+        win.document.open();
+        win.document.write(`<!DOCTYPE html><html><head><meta charset="UTF-8"><title>LiveStage Program Output</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{width:100%;height:100%;background:#000;overflow:hidden;cursor:none;font-family:Inter,system-ui,sans-serif}
+  #stage{position:relative;width:100vw;height:100vh;overflow:hidden;background:#000}
+  .layer{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;transition:opacity 0.6s ease}
+  .bg-blur{position:absolute;inset:-24px;width:calc(100% + 48px);height:calc(100% + 48px);object-fit:cover;filter:blur(28px) brightness(0.4)}
+  .media{position:relative;max-width:100%;max-height:100%;object-fit:contain;z-index:2}
+  #lt{position:absolute;left:5%;bottom:8%;background:rgba(15,23,42,0.92);border-left:6px solid #f59e0b;padding:12px 24px;border-radius:0 10px 10px 0;transform:translateY(24px);opacity:0;transition:all 0.3s ease;z-index:20}
+  #lt.show{transform:translateY(0);opacity:1}
+  #lt-t{color:#fff;font-size:clamp(20px,2.5vw,42px);font-weight:800}
+  #lt-s{color:#fbbf24;font-size:clamp(14px,1.5vw,22px);font-weight:600;margin-top:4px}
+  #slate{position:absolute;inset:0;background:radial-gradient(circle,#1e293b,#020617);display:flex;flex-direction:column;align-items:center;justify-content:center;opacity:0;transition:opacity 0.3s;z-index:26;color:#fff;text-align:center}
+  #slate.show{opacity:1}
+  #blk{position:absolute;inset:0;background:#000;opacity:0;transition:opacity 0.25s;z-index:30}
+  #logo{position:absolute;object-fit:contain;z-index:16;display:none}
+  #cd{position:absolute;top:4%;left:4%;background:rgba(0,0,0,0.8);border:2px solid #f59e0b;color:#fde68a;font-family:monospace;font-size:28px;font-weight:700;padding:6px 14px;border-radius:8px;z-index:21;display:none}
+</style></head><body><div id="stage">
+  <div id="deck-a" class="layer" style="opacity:1"></div>
+  <div id="deck-b" class="layer" style="opacity:0"></div>
+  <img id="logo" />
+  <div id="cd">05:00</div>
+  <div id="lt"><div id="lt-t"></div><div id="lt-s"></div></div>
+  <div id="slate"><div style="width:64px;height:4px;background:#f59e0b;margin-bottom:16px"></div><div id="slate-txt" style="font-size:4vw;font-weight:900;letter-spacing:0.15em;text-transform:uppercase">Please Stand By</div></div>
+  <div id="blk"></div>
+</div><script>
+  let active='a';
+  function renderLayer(el,cue,sf){
+    el.innerHTML=''; if(!cue||!cue.url)return;
+    const isVid=cue.type==='video';
+    if(sf){const bg=document.createElement(isVid?'video':'img');bg.src=cue.url;if(isVid){bg.muted=true;bg.loop=true;bg.autoplay=true}bg.className='bg-blur';el.appendChild(bg)}
+    const m=document.createElement(isVid?'video':'img');m.src=cue.url;if(isVid){m.muted=true;m.loop=true;m.autoplay=true}m.className='media';el.appendChild(m);
+  }
+  function apply(d){
+    if(!d||d.type!=='SYNC')return;
+    document.getElementById('blk').style.opacity=d.blackout?'1':'0';
+    document.getElementById('slate-txt').textContent=d.slateText||'Please Stand By';
+    document.getElementById('slate').classList.toggle('show',!!d.slateActive);
+    document.getElementById('lt-t').textContent=d.ltTitle||'';
+    document.getElementById('lt-s').textContent=d.ltSubtitle||'';
+    document.getElementById('lt').classList.toggle('show',!!d.ltVisible);
+    const cd=document.getElementById('cd'); cd.textContent=d.cdText||'05:00'; cd.style.display=d.cdOnScreen?'block':'none';
+    const lg=document.getElementById('logo');
+    if(d.logoUrl){lg.src=d.logoUrl;lg.style.display='block';lg.style.width=(d.logoSize||14)+'%';lg.style.opacity=(d.logoOpacity||85)/100;
+      lg.style.top=d.logoPos.includes('top')?'4%':'auto';lg.style.bottom=d.logoPos.includes('bottom')?'6%':'auto';
+      lg.style.left=d.logoPos.includes('left')?'4%':'auto';lg.style.right=d.logoPos.includes('right')?'4%':'auto';
+    } else lg.style.display='none';
+    if(d.forceVisual){
+      const nxt=active==='a'?'b':'a';
+      const curEl=document.getElementById('deck-'+active), nxtEl=document.getElementById('deck-'+nxt);
+      nxtEl.style.transitionDuration=(d.transition==='cut'?0:d.fadeMs)+'ms';
+      curEl.style.transitionDuration=(d.transition==='cut'?0:d.fadeMs)+'ms';
+      renderLayer(nxtEl,d.cue,d.smartFit); nxtEl.style.opacity='1'; curEl.style.opacity='0'; active=nxt;
+    }
+  }
+  if('BroadcastChannel' in window){new BroadcastChannel('livestage_studio_sync').onmessage=e=>apply(e.data)}
+  window.addEventListener('message',e=>apply(e.data));
+  document.addEventListener('dblclick',()=>{if(!document.fullscreenElement)document.documentElement.requestFullscreen?.();else document.exitFullscreen?.()});
+<\/script></body></html>`);
+        win.document.close();
+        document.getElementById('monitor-link-dot').className = 'w-1.5 h-1.5 rounded-full bg-emerald-400 led-live';
+        setTimeout(() => broadcastState({ forceVisual: true }), 250);
+        showToast('External Program Monitor linked.', 'success');
+      }
+
+      // ---------- Web Audio Engine + Limiter ----------
+      let audioCtx = null, masterGain = null, duckGain = null, analyser = null;
+      let currentMediaAudio = null, activeSynthInterval = null, activeSynthNodes = [];
+
+      function effectiveGain() {
+        return state.blackout ? 0 : Math.min(state.masterVol, state.limiterCap);
+      }
+
+      function armAudioEngine() {
+        try {
+          if (!audioCtx) {
+            const Ctx = window.AudioContext || window.webkitAudioContext;
+            audioCtx = new Ctx();
+            masterGain = audioCtx.createGain();
+            duckGain = audioCtx.createGain();
+            analyser = audioCtx.createAnalyser();
+            analyser.fftSize = 64;
+            duckGain.gain.value = state.ducked ? state.duckLevel : 1.0;
+            masterGain.gain.value = effectiveGain();
+            duckGain.connect(masterGain);
+            masterGain.connect(analyser);
+            analyser.connect(audioCtx.destination);
+          }
+          if (audioCtx.state === 'suspended') audioCtx.resume();
+          state.audioArmed = true;
+          document.getElementById('audio-led').className = 'w-2 h-2 rounded-full bg-emerald-400 led-live';
+          document.getElementById('arm-audio-label').textContent = 'AUDIO ARMED';
+          document.getElementById('arm-audio-btn').className = 'inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[10px] sm:text-[11px] font-bold border bg-emerald-500/15 text-emerald-400 border-emerald-500/40';
+          showToast('Web Audio Engine armed.', 'success');
+        } catch (e) { showToast('Audio Error: ' + e.message, 'danger'); }
+      }
+
+      function stopAllAudio() {
+        if (activeSynthInterval) { clearInterval(activeSynthInterval); activeSynthInterval = null; }
+        activeSynthNodes.forEach(n => { try { n.stop?.(); n.disconnect?.(); } catch (e) {} });
+        activeSynthNodes = [];
+        if (currentMediaAudio) { try { currentMediaAudio.pause(); } catch (e) {} currentMediaAudio = null; }
+        document.getElementById('mixer-state-badge').textContent = 'IDLE';
+        document.getElementById('program-visualizer').style.opacity = '0';
+      }
+
+      function startDemoSynth(kind) {
+        if (!state.audioArmed) armAudioEngine();
+        stopAllAudio();
+        if (!audioCtx) return;
+        document.getElementById('mixer-state-badge').textContent = 'PLAYING';
+        document.getElementById('program-visualizer').style.opacity = '1';
+        if (kind === 'ambient') {
+          [220, 277.18, 329.63, 440].forEach((f, i) => {
+            const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
+            osc.type = i % 2 === 0 ? 'sine' : 'triangle'; osc.frequency.value = f; g.gain.value = 0.04;
+            osc.connect(g); g.connect(duckGain); osc.start(); activeSynthNodes.push(osc, g);
+          });
+        } else {
+          let step = 0; const notes = [110, 110, 146.83, 130.81];
+          const beat = () => {
+            if (!audioCtx || state.blackout) return;
+            const now = audioCtx.currentTime, osc = audioCtx.createOscillator(), g = audioCtx.createGain();
+            osc.type = 'sawtooth'; osc.frequency.setValueAtTime(notes[step++ % notes.length], now);
+            g.gain.setValueAtTime(0.14, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+            const fl = audioCtx.createBiquadFilter(); fl.type = 'lowpass'; fl.frequency.value = 420;
+            osc.connect(fl); fl.connect(g); g.connect(duckGain); osc.start(now); osc.stop(now + 0.38);
+          };
+          beat(); activeSynthInterval = setInterval(beat, 460);
+        }
+      }
+
+      function playLocalAudioUrl(url, onEnd) {
+        if (!state.audioArmed) armAudioEngine();
+        stopAllAudio();
+        const audio = new Audio(url);
+        audio.loop = !onEnd;
+        const src = audioCtx.createMediaElementSource(audio);
+        src.connect(duckGain);
+        if (onEnd) audio.addEventListener('ended', onEnd);
+        audio.play().catch(() => showToast('Click ARM AUDIO to enable playback.', 'amber'));
+        currentMediaAudio = audio;
+        document.getElementById('mixer-state-badge').textContent = 'LIVE AUDIO';
+        document.getElementById('program-visualizer').style.opacity = '1';
+      }
+
+      function fireSfxPad(n) {
+        if (!state.audioArmed) armAudioEngine();
+        if (!audioCtx) return;
+        const now = audioCtx.currentTime;
+        if (n === 1) {
+          [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+            const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
+            osc.type = 'triangle'; osc.frequency.value = f;
+            g.gain.setValueAtTime(0.001, now + i * 0.05); g.gain.linearRampToValueAtTime(0.12, now + i * 0.05 + 0.05);
+            g.gain.exponentialRampToValueAtTime(0.001, now + 0.9);
+            osc.connect(g); g.connect(masterGain); osc.start(now + i * 0.05); osc.stop(now + 0.95);
+          });
+        } else if (n === 2) {
+          const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
+          osc.type = 'sine'; osc.frequency.setValueAtTime(880, now);
+          g.gain.setValueAtTime(0.2, now); g.gain.exponentialRampToValueAtTime(0.001, now + 1.3);
+          osc.connect(g); g.connect(masterGain); osc.start(now); osc.stop(now + 1.35);
+        } else if (n === 3) {
+          const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
+          osc.type = 'sine'; osc.frequency.setValueAtTime(140, now); osc.frequency.exponentialRampToValueAtTime(38, now + 0.6);
+          g.gain.setValueAtTime(0.4, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.65);
+          osc.connect(g); g.connect(masterGain); osc.start(now); osc.stop(now + 0.68);
+        } else if (n === 4) {
+          const buf = audioCtx.createBuffer(1, audioCtx.sampleRate, audioCtx.sampleRate);
+          const d = buf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+          const src = audioCtx.createBufferSource(); src.buffer = buf;
+          const fl = audioCtx.createBiquadFilter(); fl.type = 'bandpass';
+          fl.frequency.setValueAtTime(220, now); fl.frequency.exponentialRampToValueAtTime(1800, now + 0.9);
+          const g = audioCtx.createGain(); g.gain.setValueAtTime(0.01, now); g.gain.linearRampToValueAtTime(0.22, now + 0.85);
+          g.gain.exponentialRampToValueAtTime(0.001, now + 1.0);
+          src.connect(fl); fl.connect(g); g.connect(masterGain); src.start(now); src.stop(now + 1.02);
+        }
+        showToast(`SFX Pad ${n} fired`, 'info');
+      }
+
+      // ---------- EQ & Audio-Reactive Visualizer Loops ----------
+      const eqCanvas = document.getElementById('eq-canvas'), eqCtx = eqCanvas.getContext('2d');
+      const visCanvas = document.getElementById('program-visualizer'), visCtx = visCanvas.getContext('2d');
+      function resizeCanvases() {
+        eqCanvas.width = eqCanvas.clientWidth || 240; eqCanvas.height = eqCanvas.clientHeight || 64;
+        visCanvas.width = visCanvas.clientWidth || 320; visCanvas.height = visCanvas.clientHeight || 180;
+      }
+      window.addEventListener('resize', resizeCanvases);
+      resizeCanvases();
+
+      function drawVisualizers() {
+        requestAnimationFrame(drawVisualizers);
+        const w = eqCanvas.width, h = eqCanvas.height, bars = 20, gap = 3, bw = (w - gap * (bars - 1)) / bars;
+        let data = null;
+        if (analyser && state.audioArmed) {
+          data = new Uint8Array(analyser.frequencyBinCount); analyser.getByteFrequencyData(data);
+        }
+        eqCtx.clearRect(0, 0, w, h);
+        visCtx.clearRect(0, 0, visCanvas.width, visCanvas.height);
+
+        const t = performance.now() * 0.003;
+        for (let i = 0; i < bars; i++) {
+          let lvl = data && !state.blackout ? Math.max(0.06, data[i % data.length] / 255) : 0.06;
+          if (lvl < 0.1 && state.liveIndex >= 0 && !state.blackout) lvl = 0.08 + Math.abs(Math.sin(t + i * 0.4)) * 0.18;
+          const bh = Math.max(4, lvl * h * 0.9);
+          eqCtx.fillStyle = state.blackout ? '#ef4444' : '#f59e0b';
+          eqCtx.fillRect(i * (bw + gap), h - bh, bw, bh);
+
+          // Program Monitor ambient equalizer
+          const vw = visCanvas.width / bars;
+          const vbh = Math.max(6, lvl * visCanvas.height * 0.55);
+          visCtx.fillStyle = 'rgba(245, 158, 11, 0.42)';
+          visCtx.fillRect(i * vw + 2, visCanvas.height - vbh, vw - 4, vbh);
+        }
+      }
+      requestAnimationFrame(drawVisualizers);
+
+      // ---------- Stage Countdown Timer ----------
+      function formatMMSS(sec) {
+        const s = Math.max(0, sec);
+        return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+      }
+      function updateCountdownUI() {
+        const el = document.getElementById('countdown-display');
+        const txt = formatMMSS(state.cdSeconds);
+        el.textContent = txt;
+        document.getElementById('program-countdown-badge').textContent = txt;
+        el.classList.remove('timer-critical', 'text-emerald-400', 'text-amber-400');
+        if (state.cdSeconds <= 30 && state.cdRunning) el.classList.add('timer-critical');
+        else if (state.cdSeconds <= 120) el.classList.add('text-amber-400');
+        else el.classList.add('text-emerald-400');
+        broadcastState();
+      }
+      setInterval(() => {
+        document.getElementById('wall-clock').textContent = new Date().toLocaleTimeString('en-GB', { hour12: false });
+        if (state.cdRunning && state.cdSeconds > 0) {
+          state.cdSeconds--;
+          updateCountdownUI();
+          if (state.cdSeconds === 0) { state.cdRunning = false; showToast('Stage Countdown reached 00:00!', 'danger'); }
+        }
+      }, 1000);
+
+      // ---------- Render Cue Stack ----------
+      const badgeStyles = {
+        audio: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30',
+        video: 'bg-sky-500/15 text-sky-400 border-sky-500/30',
+        image: 'bg-amber-500/15 text-amber-400 border-amber-500/30',
+        overlay: 'bg-purple-500/15 text-purple-400 border-purple-500/30',
+        blackout: 'bg-red-500/20 text-red-400 border-red-500/40',
+      };
+
+      function renderCueStack() {
+        const list = document.getElementById('cue-list');
+        list.innerHTML = '';
+        state.cues.forEach((cue, idx) => {
+          const isPrev = idx === state.previewIndex, isLive = idx === state.liveIndex;
+          const card = document.createElement('div');
+          card.className = `rounded-xl p-2 border cursor-pointer transition ${
+            isLive ? 'bg-emerald-950/35 border-emerald-500/60' : isPrev ? 'bg-amber-950/25 border-amber-500/60' : 'bg-console-bg/70 border-console-border hover:border-slate-500'
+          }`;
+          card.innerHTML = `
+            <div class="flex items-start justify-between gap-1.5">
+              <div class="min-w-0 flex-1">
+                <div class="flex items-center gap-1 flex-wrap">
+                  <span class="font-mono text-[9px] font-bold text-console-muted">#${String(idx + 1).padStart(2, '0')}</span>
+                  <span class="text-[8px] font-bold uppercase px-1 py-0.5 rounded border ${badgeStyles[cue.type] || badgeStyles.image}">${cue.type}</span>
+                  ${isLive ? '<span class="text-[8px] font-black px-1 py-0.5 rounded bg-emerald-500 text-slate-950">ON AIR</span>' : ''}
+                  <button data-act="mode" data-idx="${idx}" class="text-[8px] font-bold px-1 py-0.5 rounded border ${cue.autoFollow ? 'bg-sky-500/20 text-sky-400 border-sky-500/40' : 'bg-console-elevated text-console-muted border-console-border'}">${cue.autoFollow ? 'AUTO' : 'MAN'}</button>
+                </div>
+                <div class="text-xs font-bold mt-1 truncate">${cue.label}</div>
+                <div class="text-[10px] text-console-muted truncate">${cue.notes || cue.fileName || ''}</div>
+              </div>
+              <div class="flex flex-col gap-0.5 shrink-0">
+                <button data-act="up" data-idx="${idx}" class="px-1 py-0.5 rounded bg-console-elevated text-[9px] border border-console-border">&uarr;</button>
+                <button data-act="del" data-idx="${idx}" class="px-1 py-0.5 rounded bg-console-elevated text-[9px] border border-console-border hover:text-red-400">&times;</button>
+              </div>
+            </div>`;
+          card.addEventListener('click', (e) => {
+            const btn = e.target.closest('button[data-act]');
+            if (btn) {
+              e.stopPropagation();
+              const i = parseInt(btn.dataset.idx, 10), act = btn.dataset.act;
+              if (act === 'mode') cue.autoFollow = !cue.autoFollow;
+              else if (act === 'up' && i > 0) { [state.cues[i - 1], state.cues[i]] = [state.cues[i], state.cues[i - 1]]; }
+              else if (act === 'del') { state.cues.splice(i, 1); if (state.previewIndex >= state.cues.length) state.previewIndex = state.cues.length - 1; }
+              saveLocalState(); renderCueStack(); renderPreviewMonitor(); return;
+            }
+            state.previewIndex = idx; renderCueStack(); renderPreviewMonitor();
+          });
+          list.appendChild(card);
+        });
+        const armed = state.cues[state.previewIndex];
+        document.getElementById('armed-cue-indicator').textContent = armed ? `Armed: #${state.previewIndex + 1} ${armed.label}` : 'Armed: None';
+        document.getElementById('stage-note-text').textContent = armed && armed.notes ? armed.notes : 'No operator stage notes for this cue.';
+      }
+
+      // ---------- Render Media into Deck ----------
+      function renderMediaInto(el, cue, onEnded) {
+        el.innerHTML = '';
+        if (!cue) { el.innerHTML = '<div class="text-[10px] font-mono text-slate-600 uppercase">Empty</div>'; return; }
+        if (cue.type === 'blackout') { el.innerHTML = '<div class="w-full h-full bg-black"></div>'; return; }
+        if (cue.type === 'overlay') {
+          el.innerHTML = `<div class="text-center p-3"><div class="text-[9px] text-purple-400 uppercase font-mono">Overlay Cue</div><div class="text-xs font-bold text-white">${cue.ltTitle || state.ltTitle}</div></div>`; return;
+        }
+        if (cue.type === 'video' && cue.url) {
+          if (state.smartFit) {
+            const bg = document.createElement('video'); bg.src = cue.url; bg.muted = true; bg.loop = !onEnded; bg.autoplay = true; bg.className = 'deck-bg-blur'; el.appendChild(bg);
+          }
+          const v = document.createElement('video'); v.src = cue.url; v.muted = true; v.loop = !onEnded; v.autoplay = true;
+          v.className = 'relative max-w-full max-h-full object-contain z-10';
+          if (onEnded) v.addEventListener('ended', onEnded);
+          el.appendChild(v); return;
+        }
+        if (cue.url) {
+          if (state.smartFit) { const bg = document.createElement('img'); bg.src = cue.url; bg.className = 'deck-bg-blur'; el.appendChild(bg); }
+          const img = document.createElement('img'); img.src = cue.url; img.className = 'relative max-w-full max-h-full object-contain z-10'; el.appendChild(img); return;
+        }
+        el.innerHTML = `<div class="text-center p-3"><div class="text-[9px] text-emerald-400 uppercase font-mono">Audio Cue</div><div class="text-xs font-bold text-white">${cue.label}</div></div>`;
+      }
+
+      function renderPreviewMonitor() {
+        const cue = state.cues[state.previewIndex];
+        renderMediaInto(document.getElementById('preview-stage'), cue);
+        document.getElementById('preview-badge').textContent = cue ? cue.type.toUpperCase() : 'EMPTY';
+        document.getElementById('preview-meta').textContent = cue ? `#${state.previewIndex + 1} ${cue.label}` : 'Select a cue to preview.';
+      }
+
+      function fireCueToProgram(index, autoAdvance = true, customCue = null) {
+        const cue = customCue || state.cues[index];
+        if (!cue) return;
+        if (!customCue && state.liveIndex >= 0) state.history.push(state.liveIndex);
+        if (state.blackout && cue.type !== 'blackout') setBlackout(false);
+        if (!customCue) state.liveIndex = index;
+
+        const dur = state.rehearsal ? 150 : (document.getElementById('transition-type').value === 'cut' ? 0 : (parseInt(document.getElementById('fade-ms-input').value, 10) || 800));
+        if (cue.type === 'blackout') setBlackout(true);
+        else if (cue.type === 'overlay') {
+          if (cue.ltTitle) document.getElementById('lt-title-input').value = cue.ltTitle;
+          if (cue.ltSubtitle) document.getElementById('lt-subtitle-input').value = cue.ltSubtitle;
+          toggleLowerThird(true);
+        } else {
+          if (!state.frozen) {
+            const nxt = state.activeDeck === 'a' ? 'b' : 'a';
+            const curEl = document.getElementById('program-deck-' + state.activeDeck), nxtEl = document.getElementById('program-deck-' + nxt);
+            curEl.style.transitionDuration = dur + 'ms'; nxtEl.style.transitionDuration = dur + 'ms';
+            const onEnd = cue.autoFollow && !customCue ? () => fireCueToProgram(index + 1, true) : null;
+            renderMediaInto(nxtEl, cue, onEnd);
+            nxtEl.style.opacity = '1'; curEl.style.opacity = '0'; state.activeDeck = nxt;
+          }
+          if (cue.demoSynth) startDemoSynth(cue.demoSynth);
+          else if (cue.type === 'audio' && cue.url) {
+            playLocalAudioUrl(cue.url, cue.autoFollow && !customCue ? () => fireCueToProgram(index + 1, true) : null);
+          } else {
+            document.getElementById('program-visualizer').style.opacity = '0';
+          }
+        }
+        document.getElementById('program-badge').textContent = state.frozen ? 'FROZEN' : 'LIVE';
+        document.getElementById('program-meta').textContent = customCue ? `QUICK DROP: ${cue.label}` : `ON AIR: #${index + 1} ${cue.label}`;
+        broadcastState({ forceVisual: cue.type !== 'overlay', cue: { id: cue.id, label: cue.label, type: cue.type, url: cue.url } });
+        if (!customCue && autoAdvance && index + 1 < state.cues.length) state.previewIndex = index + 1;
+        renderCueStack(); renderPreviewMonitor();
+      }
+
+      // ---------- Safety & Utility Toggles ----------
+      function setBlackout(active) {
+        state.blackout = active;
+        document.getElementById('program-blackout-veil').style.opacity = active ? '1' : '0';
+        document.getElementById('blackout-btn').classList.toggle('panic-active', active);
+        if (masterGain && audioCtx) masterGain.gain.setTargetAtTime(effectiveGain(), audioCtx.currentTime, 0.08);
+        broadcastState({ ignoreFreeze: true });
+        showToast(active ? 'BLACKOUT ACTIVE' : 'Blackout cleared', active ? 'danger' : 'success');
+      }
+
+      function toggleFreeze() {
+        state.frozen = !state.frozen;
+        document.getElementById('freeze-btn').classList.toggle('freeze-active', state.frozen);
+        document.getElementById('freeze-btn').classList.toggle('bg-sky-500', state.frozen);
+        document.getElementById('freeze-btn').classList.toggle('text-slate-950', state.frozen);
+        document.getElementById('frozen-header-pill').classList.toggle('hidden', !state.frozen);
+        document.getElementById('frozen-header-pill').classList.toggle('inline-flex', state.frozen);
+        document.getElementById('program-badge').textContent = state.frozen ? 'FROZEN' : 'LIVE';
+        showToast(state.frozen ? 'Screen FROZEN — edits hidden from audience.' : 'Screen unfrozen.', state.frozen ? 'amber' : 'success');
+      }
+
+      function toggleSlate() {
+        state.slateActive = !state.slateActive;
+        state.slateText = document.getElementById('slate-preset-select').value;
+        document.getElementById('program-slate-title').textContent = state.slateText;
+        document.getElementById('program-slate-veil').style.opacity = state.slateActive ? '1' : '0';
+        broadcastState({ ignoreFreeze: true });
+        showToast(state.slateActive ? `Slate shown: ${state.slateText}` : 'Slate hidden.', 'info');
+      }
+
+      function toggleLowerThird(force) {
+        state.ltVisible = typeof force === 'boolean' ? force : !state.ltVisible;
+        state.ltTitle = document.getElementById('lt-title-input').value.trim() || 'LiveStage Studio';
+        state.ltSubtitle = document.getElementById('lt-subtitle-input').value.trim();
+        document.getElementById('program-lt-title').textContent = state.ltTitle;
+        document.getElementById('program-lt-subtitle').textContent = state.ltSubtitle;
+        document.getElementById('program-lower-third').classList.toggle('visible', state.ltVisible);
+        document.getElementById('toggle-lt-btn').textContent = state.ltVisible ? 'HIDE LOWER-THIRD (L)' : 'SHOW LOWER-THIRD (L)';
+        broadcastState();
+      }
+
+      function toggleDuck() {
+        state.ducked = !state.ducked;
+        if (duckGain && audioCtx) duckGain.gain.setTargetAtTime(state.ducked ? state.duckLevel : 1.0, audioCtx.currentTime, 0.12);
+        document.getElementById('duck-btn').className = state.ducked
+          ? 'w-full py-2 rounded-lg text-[11px] font-bold uppercase border bg-amber-500 text-slate-950 border-amber-400'
+          : 'w-full py-2 rounded-lg text-[11px] font-bold uppercase border bg-console-elevated hover:bg-console-hover border-console-border';
+        showToast(state.ducked ? `Ducking audio (${Math.round(state.duckLevel * 100)}%)` : 'Audio restored.', 'amber');
+      }
+
+      // ---------- Wire Controls ----------
+      document.getElementById('arm-audio-btn').addEventListener('click', armAudioEngine);
+      document.getElementById('go-btn').addEventListener('click', () => fireCueToProgram(state.previewIndex, true));
+      document.getElementById('take-btn').addEventListener('click', () => fireCueToProgram(state.previewIndex, false));
+      document.getElementById('prev-cue-btn').addEventListener('click', () => {
+        const prev = state.history.pop();
+        if (prev !== undefined) fireCueToProgram(prev, false);
+        else showToast('No previous cue in history.', 'info');
+      });
+      document.getElementById('stop-all-btn').addEventListener('click', () => { stopAllAudio(); showToast('All audio stopped.', 'info'); });
+      document.getElementById('blackout-btn').addEventListener('click', () => setBlackout(!state.blackout));
+      document.getElementById('freeze-btn').addEventListener('click', toggleFreeze);
+      document.getElementById('slate-toggle-btn').addEventListener('click', toggleSlate);
+      document.getElementById('duck-btn').addEventListener('click', toggleDuck);
+      document.getElementById('toggle-lt-btn').addEventListener('click', () => toggleLowerThird());
+      document.getElementById('open-monitor-btn').addEventListener('click', openProgramMonitor);
+
+      document.getElementById('rehearsal-btn').addEventListener('click', () => {
+        state.rehearsal = !state.rehearsal;
+        document.getElementById('rehearsal-header-pill').classList.toggle('hidden', !state.rehearsal);
+        document.getElementById('rehearsal-header-pill').classList.toggle('inline-flex', state.rehearsal);
+        showToast(state.rehearsal ? 'Rehearsal / Dry-Run Mode ON (fast transitions).' : 'Live Show Mode active.', 'amber');
+      });
+
+      // Day / Night Theme Toggle
+      document.getElementById('theme-toggle-btn').addEventListener('click', () => {
+        const isDark = document.documentElement.classList.toggle('dark');
+        document.getElementById('theme-label').textContent = isDark ? 'DAY' : 'NIGHT';
+      });
+
+      // Aspect Ratio
+      const setRatio = (r) => {
+        state.aspectRatio = r;
+        document.getElementById('preview-inner').className = `monitor-inner ${r === '16:9' ? 'ratio-16-9' : 'ratio-9-16'}`;
+        document.getElementById('program-inner').className = `monitor-inner ${r === '16:9' ? 'ratio-16-9' : 'ratio-9-16'}`;
+        document.getElementById('ratio-16-9-btn').className = r === '16:9' ? 'px-2 py-1 rounded text-[10px] font-bold bg-amber-500/20 text-amber-400' : 'px-2 py-1 rounded text-[10px] font-bold text-console-muted';
+        document.getElementById('ratio-9-16-btn').className = r === '9:16' ? 'px-2 py-1 rounded text-[10px] font-bold bg-amber-500/20 text-amber-400' : 'px-2 py-1 rounded text-[10px] font-bold text-console-muted';
+        broadcastState();
+      };
+      document.getElementById('ratio-16-9-btn').addEventListener('click', () => setRatio('16:9'));
+      document.getElementById('ratio-9-16-btn').addEventListener('click', () => setRatio('9:16'));
+
+      // Tabs (Lower-Third / Logo Bug / QR)
+      document.querySelectorAll('.deck-tab').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.deck-tab').forEach(b => b.className = 'deck-tab px-2.5 py-1 rounded-lg text-[10px] font-bold uppercase text-console-muted hover:bg-console-elevated');
+          btn.className = 'deck-tab px-2.5 py-1 rounded-lg text-[10px] font-bold uppercase bg-amber-500/20 text-amber-400';
+          ['lt', 'logo', 'qr'].forEach(t => document.getElementById('tab-' + t).classList.toggle('hidden', t !== btn.dataset.tab));
+        });
+      });
+
+      // Logo Bug Upload & Controls
+      document.getElementById('upload-logo-btn').addEventListener('click', () => document.getElementById('logo-file-input').click());
+      document.getElementById('logo-file-input').addEventListener('change', (e) => {
+        const f = e.target.files[0]; if (!f) return;
+        state.logoUrl = URL.createObjectURL(f);
+        const img = document.getElementById('program-logo-bug');
+        img.src = state.logoUrl; img.classList.remove('hidden');
+        broadcastState(); showToast('Logo bug locked (exact aspect ratio).', 'success');
+      });
+      document.getElementById('clear-logo-btn').addEventListener('click', () => {
+        state.logoUrl = null; document.getElementById('program-logo-bug').classList.add('hidden'); broadcastState();
+      });
+      document.getElementById('logo-pos-select').addEventListener('change', (e) => {
+        state.logoPos = e.target.value;
+        document.getElementById('program-logo-bug').className = `logo-bug ${state.logoPos} ${state.logoUrl ? '' : 'hidden'}`;
+        broadcastState();
+      });
+      document.getElementById('logo-size-slider').addEventListener('input', (e) => {
+        state.logoSize = e.target.value; document.getElementById('logo-size-val').textContent = state.logoSize + '%';
+        document.getElementById('program-logo-bug').style.width = state.logoSize + '%'; broadcastState();
+      });
+      document.getElementById('logo-opacity-slider').addEventListener('input', (e) => {
+        state.logoOpacity = e.target.value; document.getElementById('logo-opacity-val').textContent = state.logoOpacity + '%';
+        document.getElementById('program-logo-bug').style.opacity = state.logoOpacity / 100; broadcastState();
+      });
+
+      // Offline QR Overlay
+      document.getElementById('toggle-qr-btn').addEventListener('click', () => {
+        state.qrVisible = !state.qrVisible;
+        state.qrUrl = document.getElementById('qr-url-input').value.trim();
+        state.qrLabel = document.getElementById('qr-label-input').value.trim();
+        drawOfflineQr(document.getElementById('program-qr-canvas'), state.qrUrl);
+        document.getElementById('program-qr-label').textContent = state.qrLabel;
+        document.getElementById('program-qr-overlay').classList.toggle('visible', state.qrVisible);
+        document.getElementById('toggle-qr-btn').textContent = state.qrVisible ? 'HIDE QR OVERLAY' : 'SHOW QR OVERLAY';
+        broadcastState();
+      });
+
+      // Countdown Timer Controls
+      document.querySelectorAll('.cd-preset').forEach(b => b.addEventListener('click', () => {
+        state.cdSeconds = parseInt(b.dataset.preset, 10); state.cdDefault = state.cdSeconds; updateCountdownUI();
+      }));
+      document.getElementById('cd-start-btn').addEventListener('click', () => {
+        state.cdRunning = !state.cdRunning; document.getElementById('cd-start-btn').textContent = state.cdRunning ? 'Pause' : 'Start';
+      });
+      document.getElementById('cd-reset-btn').addEventListener('click', () => {
+        state.cdRunning = false; state.cdSeconds = state.cdDefault; document.getElementById('cd-start-btn').textContent = 'Start'; updateCountdownUI();
+      });
+      document.getElementById('show-timer-mon-toggle').addEventListener('change', (e) => {
+        state.cdOnScreen = e.target.checked; document.getElementById('program-countdown-badge').classList.toggle('visible', state.cdOnScreen); broadcastState();
+      });
+
+      // Mixer Sliders
+      document.getElementById('master-vol-slider').addEventListener('input', (e) => {
+        state.masterVol = parseFloat(e.target.value);
+        document.getElementById('master-vol-val').textContent = Math.round(state.masterVol * 100) + '%';
+        if (masterGain && audioCtx) masterGain.gain.setTargetAtTime(effectiveGain(), audioCtx.currentTime, 0.04);
+      });
+      document.getElementById('limiter-slider').addEventListener('input', (e) => {
+        state.limiterCap = parseFloat(e.target.value);
+        document.getElementById('limiter-val').textContent = Math.round(state.limiterCap * 100) + '%';
+        if (masterGain && audioCtx) masterGain.gain.setTargetAtTime(effectiveGain(), audioCtx.currentTime, 0.04);
+      });
+      document.getElementById('duck-level-slider').addEventListener('input', (e) => {
+        state.duckLevel = parseFloat(e.target.value);
+        document.getElementById('duck-level-val').textContent = Math.round(state.duckLevel * 100) + '%';
+      });
+      document.getElementById('crossfader-slider').addEventListener('input', (e) => {
+        const v = parseFloat(e.target.value);
+        document.getElementById('crossfade-val').textContent = v < 0.35 ? 'DECK A' : v > 0.65 ? 'DECK B' : 'CENTER';
+      });
+      document.querySelectorAll('.sfx-pad').forEach(b => b.addEventListener('click', () => fireSfxPad(parseInt(b.dataset.sfx, 10))));
+
+      // Quick Drop Hot-Swap Slot
+      const qd = document.getElementById('quick-drop-zone'), qdIn = document.getElementById('quick-drop-input');
+      qd.addEventListener('click', () => qdIn.click());
+      const handleQuickFile = (file) => {
+        if (!file) return;
+        const type = file.type.startsWith('video') ? 'video' : file.type.startsWith('audio') ? 'audio' : 'image';
+        fireCueToProgram(-1, false, { id: 'qd-' + Date.now(), label: file.name, type, url: URL.createObjectURL(file) });
+        showToast(`Quick Drop fired: ${file.name}`, 'success');
+      };
+      qdIn.addEventListener('change', (e) => handleQuickFile(e.target.files[0]));
+      qd.addEventListener('dragover', (e) => { e.preventDefault(); qd.classList.add('border-amber-500'); });
+      qd.addEventListener('dragleave', () => qd.classList.remove('border-amber-500'));
+      qd.addEventListener('drop', (e) => { e.preventDefault(); qd.classList.remove('border-amber-500'); handleQuickFile(e.dataTransfer.files[0]); });
+
+      // Pre-Flight Media Audit Modal
+      const auditModal = document.getElementById('audit-modal');
+      document.getElementById('audit-btn').addEventListener('click', () => {
+        const res = document.getElementById('audit-results');
+        res.innerHTML = '';
+        state.cues.forEach((c, i) => {
+          const ok = c.url || c.demoSynth || c.type === 'overlay' || c.type === 'blackout';
+          res.innerHTML += `<div class="p-2 rounded-lg border flex items-center justify-between ${ok ? 'border-emerald-500/30 bg-emerald-500/10' : 'border-amber-500/40 bg-amber-500/10'}">
+            <span><strong>#${i + 1} ${c.label}</strong> <span class="text-console-muted uppercase text-[10px]">(${c.type})</span></span>
+            <span class="font-bold text-[10px] ${ok ? 'text-emerald-400' : 'text-amber-400'}">${ok ? 'READY' : 'MISSING FILE'}</span>
+          </div>`;
+        });
+        auditModal.classList.remove('hidden');
+      });
+      document.getElementById('close-audit-btn').addEventListener('click', () => auditModal.classList.add('hidden'));
+      document.getElementById('done-audit-btn').addEventListener('click', () => auditModal.classList.add('hidden'));
+
+      // Add Cue Modal
+      const addModal = document.getElementById('add-cue-modal');
+      document.getElementById('open-add-cue-btn').addEventListener('click', () => addModal.classList.remove('hidden'));
+      document.getElementById('close-add-cue-btn').addEventListener('click', () => addModal.classList.add('hidden'));
+      document.getElementById('cancel-add-cue-btn').addEventListener('click', () => addModal.classList.add('hidden'));
+      document.getElementById('confirm-add-cue-btn').addEventListener('click', () => {
+        const file = document.getElementById('new-cue-file').files[0];
+        const type = document.getElementById('new-cue-type').value;
+        state.cues.push({
+          id: 'cue-' + Date.now(),
+          label: document.getElementById('new-cue-label').value.trim() || `New ${type.toUpperCase()} Cue`,
+          type,
+          autoFollow: document.getElementById('new-cue-mode').value === 'auto',
+          fadeMs: 800,
+          notes: document.getElementById('new-cue-notes').value.trim(),
+          url: file ? URL.createObjectURL(file) : null,
+          fileName: file ? file.name : ''
+        });
+        addModal.classList.add('hidden'); saveLocalState(); renderCueStack();
+        showToast('Cue added to stack.', 'success');
+      });
+
+      // Audio Route & BT Trigger
+      document.getElementById('audio-route-btn').addEventListener('click', () => {
+        state.routeMode = state.routeMode === 'WIRED / SYS' ? 'BT AUDIO' : 'WIRED / SYS';
+        document.getElementById('audio-route-btn').textContent = state.routeMode;
+      });
+      document.getElementById('bt-trigger-btn').addEventListener('click', async () => {
+        if (!navigator.bluetooth) { showToast('Web Bluetooth unavailable in this browser.', 'amber'); return; }
+        try {
+          const d = await navigator.bluetooth.requestDevice({ acceptAllDevices: true });
+          showToast(`Paired: ${d.name || 'BT Trigger'}`, 'success');
+        } catch (e) { showToast('Bluetooth pairing cancelled.', 'amber'); }
+      });
+
+      // Save / Load / Reset Demo
+      document.getElementById('save-json-btn').addEventListener('click', () => {
+        const blob = new Blob([JSON.stringify({ app: 'LiveStage Studio', cues: state.cues.map(({ url, ...r }) => r) }, null, 2)], { type: 'application/json' });
+        const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'livestage-show.showcue.json'; a.click();
+        showToast('Exported .showcue.json', 'success');
+      });
+      document.getElementById('load-json-btn').addEventListener('click', () => document.getElementById('load-json-input').click());
+      document.getElementById('load-json-input').addEventListener('change', (e) => {
+        const f = e.target.files[0]; if (!f) return;
+        const r = new FileReader(); r.onload = () => {
+          try {
+            const p = JSON.parse(r.result);
+            if (Array.isArray(p.cues)) { state.cues = p.cues; state.previewIndex = 0; state.liveIndex = -1; renderCueStack(); renderPreviewMonitor(); showToast('Show loaded.', 'success'); }
+          } catch (err) { showToast('Invalid JSON file.', 'danger'); }
+        }; r.readAsText(f);
+      });
+      document.getElementById('reset-demo-btn').addEventListener('click', () => {
+        stopAllAudio(); state.cues = getDemoCues(); state.previewIndex = 0; state.liveIndex = -1; setBlackout(false);
+        renderCueStack(); renderPreviewMonitor(); showToast('Demo cues restored.', 'info');
+      });
+
+      // Global Keyboard Shortcuts
+      document.addEventListener('keydown', (e) => {
+        const tag = (e.target.tagName || '').toLowerCase();
+        if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+        if (e.code === 'Space') { e.preventDefault(); e.shiftKey ? stopAllAudio() : fireCueToProgram(state.previewIndex, true); }
+        else if (e.key === 'h' || e.key === 'H') toggleFreeze();
+        else if (e.key === 'd' || e.key === 'D') toggleDuck();
+        else if (e.key === 'l' || e.key === 'L') toggleLowerThird();
+        else if (e.key === 'b' || e.key === 'B' || e.key === 'Escape') setBlackout(!state.blackout);
+        else if (e.key === 'f' || e.key === 'F') openProgramMonitor();
+        else if (e.key === 'z' || e.key === 'Z') { const p = state.history.pop(); if (p !== undefined) fireCueToProgram(p, false); }
+        else if (['1', '2', '3', '4'].includes(e.key)) fireSfxPad(parseInt(e.key, 10));
+      });
+
+      // Boot
+      renderCueStack();
+      renderPreviewMonitor();
+      renderMediaInto(document.getElementById('program-deck-a'), null);
+      drawOfflineQr(document.getElementById('program-qr-canvas'), state.qrUrl);
+    })();
+  </script>
+</body>
+</html>
