@@ -713,6 +713,35 @@
     </div>
   </div>
 
+  <!-- Monitor Selection (Paired Screens — Step 1) -->
+  <div id="monitor-select-modal" class="fixed inset-0 z-50 hidden bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-console-panel border border-console-border rounded-2xl max-w-lg w-full p-5 shadow-2xl space-y-3">
+      <div class="flex items-center justify-between">
+        <h3 class="text-sm font-bold uppercase tracking-wider">Where Should The Picture Go?</h3>
+        <button id="close-monitor-select-btn" class="text-console-muted hover:text-white text-xl leading-none">&times;</button>
+      </div>
+      <div class="space-y-2">
+        <button id="ms-this-screen-btn" class="w-full text-left px-4 py-2 rounded-lg bg-console-elevated hover:bg-console-hover border border-console-border">
+          <span class="block text-sm font-bold">THIS SCREEN</span>
+          <span class="block text-xs text-console-muted mt-0.5">The Program window opens on this same machine — the way LiveStage works today.</span>
+        </button>
+        <button id="ms-mac-monitor-btn" class="w-full text-left px-4 py-2 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/40">
+          <span class="block text-sm font-bold text-emerald-400">THE MAC MONITOR</span>
+          <span class="block text-xs text-console-muted mt-0.5">The monitor shows the picture. First it holds up its name card, so you can check it is the right screen.</span>
+        </button>
+        <button id="ms-venue-screen-btn" class="w-full text-left px-4 py-2 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/40">
+          <span class="block text-sm font-bold text-emerald-400">A VENUE SCREEN</span>
+          <span class="block text-xs text-console-muted mt-0.5">Same road as the Mac monitor — the Mac passes the picture to the venue TV or projector.</span>
+        </button>
+      </div>
+      <div class="text-center pt-1">
+        <div class="text-[11px] uppercase tracking-wider text-console-muted">Monitor 1 &middot; <span id="ms-monitor-name">MAC SCREEN</span> &middot; Pairing code</div>
+        <div id="ms-pair-code" class="text-3xl font-black tracking-widest text-amber-400 mt-1">0 0 0 0</div>
+        <div class="text-[11px] text-console-muted mt-1">The same code stands on the monitor's name card. If they do not match, do not start the show.</div>
+      </div>
+    </div>
+  </div>
+
   <script>
     (function () {
       'use strict';
@@ -3242,6 +3271,14 @@ var qrcode = function() {
       // ---------- BroadcastChannel Dual-Screen Sync ----------
       let bc = null;
       let externalWin = null;
+
+      // ---------- Paired Screens — Step 1: Monitor Selection + Name Card ----------
+      const MONITOR_LABEL = 'MONITOR 1';
+      const MONITOR_NAME = 'MAC SCREEN';
+      const PAIR_CODE = '' + Math.floor(1000 + Math.random() * 9000);
+      const PAIR_CODE_SPACED = PAIR_CODE.split('').join(' ');
+      let monitorMode = 'this'; // 'this' | 'paired'
+      let nameCardActive = false;
       try {
         if ('BroadcastChannel' in window) bc = new BroadcastChannel('livestage_studio_sync');
       } catch (e) {}
@@ -3270,6 +3307,10 @@ var qrcode = function() {
           fadeMs: state.rehearsal ? 150 : (parseInt(document.getElementById('fade-ms-input').value, 10) || 800),
           transition: document.getElementById('transition-type').value,
           cue: liveCue ? { id: liveCue.id, label: liveCue.label, type: liveCue.type, url: liveCue.url } : null,
+          monitorLabel: MONITOR_LABEL,
+          monitorName: MONITOR_NAME,
+          pairCode: PAIR_CODE_SPACED,
+          nameCard: monitorMode === 'paired' && nameCardActive,
           ...extra,
         };
         if (bc) { try { bc.postMessage(payload); } catch (e) {} }
@@ -3304,6 +3345,7 @@ var qrcode = function() {
   #blk{position:absolute;inset:0;background:#000;opacity:0;transition:opacity 0.25s;z-index:30}
   #logo{position:absolute;object-fit:contain;z-index:16;display:none}
   #cd{position:absolute;top:4%;left:4%;background:rgba(0,0,0,0.8);border:2px solid #f59e0b;color:#fde68a;font-family:monospace;font-size:28px;font-weight:700;padding:6px 14px;border-radius:8px;z-index:21;display:none}
+  #namecard{position:absolute;inset:0;background:radial-gradient(circle,#1e293b,#020617);display:none;flex-direction:column;align-items:center;justify-content:center;z-index:25;color:#fff;text-align:center;padding:4vh 4vw}
 </style></head><body><div id="stage">
   <div id="deck-a" class="layer" style="opacity:1"></div>
   <div id="deck-b" class="layer" style="opacity:0"></div>
@@ -3312,6 +3354,7 @@ var qrcode = function() {
   <div id="lt"><div id="lt-t"></div><div id="lt-s"></div></div>
   <div id="slate"><div style="width:64px;height:4px;background:#f59e0b;margin-bottom:16px"></div><div id="slate-txt" style="font-size:4vw;font-weight:900;letter-spacing:0.15em;text-transform:uppercase">Please Stand By</div></div>
   <div id="blk"></div>
+  <div id="namecard"><div id="nc-label" style="font-size:5.5vw;font-weight:900;letter-spacing:0.2em">MONITOR 1</div><div id="nc-name" style="font-size:10vw;font-weight:900;letter-spacing:0.06em;color:#fbbf24;margin:2vh 0 3vh">MAC SCREEN</div><div style="font-size:2.4vw;color:#cbd5e1;letter-spacing:0.3em;text-transform:uppercase">Pairing code</div><div id="nc-code" style="font-size:8vw;font-weight:900;letter-spacing:0.3em;color:#fde68a">0 0 0 0</div></div>
 </div><script>
   let active='a';
   function renderLayer(el,cue,sf){
@@ -3322,6 +3365,15 @@ var qrcode = function() {
   }
   function apply(d){
     if(!d||d.type!=='SYNC')return;
+    const nc=document.getElementById('namecard');
+    if(d.nameCard){
+      if(d.monitorLabel)document.getElementById('nc-label').textContent=d.monitorLabel;
+      if(d.monitorName)document.getElementById('nc-name').textContent=d.monitorName;
+      if(d.pairCode)document.getElementById('nc-code').textContent=d.pairCode;
+      nc.style.display='flex';
+    } else if(d.hideNameCard||(d.forceVisual&&d.cue)){
+      nc.style.display='none';
+    }
     document.getElementById('blk').style.opacity=d.blackout?'1':'0';
     document.getElementById('slate-txt').textContent=d.slateText||'Please Stand By';
     document.getElementById('slate').classList.toggle('show',!!d.slateActive);
@@ -3350,6 +3402,30 @@ var qrcode = function() {
         document.getElementById('monitor-link-dot').className = 'w-1.5 h-1.5 rounded-full bg-emerald-400 led-live';
         setTimeout(() => broadcastState({ forceVisual: true }), 250);
         showToast('External Program Monitor linked.', 'success');
+      }
+
+      // ---------- Monitor Selection (Paired Screens — Step 1) ----------
+      const monitorSelectModal = document.getElementById('monitor-select-modal');
+      function showMonitorSelect() {
+        document.getElementById('ms-monitor-name').textContent = MONITOR_NAME;
+        document.getElementById('ms-pair-code').textContent = PAIR_CODE_SPACED;
+        monitorSelectModal.classList.remove('hidden');
+      }
+      function hideMonitorSelect() { monitorSelectModal.classList.add('hidden'); }
+      function chooseThisScreen() {
+        monitorMode = 'this';
+        nameCardActive = false;
+        hideMonitorSelect();
+        if (externalWin && !externalWin.closed) broadcastState({ hideNameCard: true });
+        openProgramMonitor();
+      }
+      function choosePairedMonitor() {
+        monitorMode = 'paired';
+        nameCardActive = true;
+        hideMonitorSelect();
+        openProgramMonitor();
+        broadcastState({ forceVisual: true });
+        showToast('Look at the monitor: ' + MONITOR_LABEL + ' · ' + MONITOR_NAME + ' · code ' + PAIR_CODE_SPACED, 'success');
       }
 
       // ---------- Web Audio Engine + Limiter ----------
@@ -3618,6 +3694,7 @@ var qrcode = function() {
       function fireCueToProgram(index, autoAdvance = true, customCue = null) {
         const cue = customCue || state.cues[index];
         if (!cue) return;
+        if (cue.type !== 'overlay') nameCardActive = false;
         if (!customCue && state.liveIndex >= 0) state.history.push(state.liveIndex);
         if (state.blackout && cue.type !== 'blackout') setBlackout(false);
         if (!customCue) state.liveIndex = index;
@@ -3719,7 +3796,11 @@ var qrcode = function() {
       document.getElementById('slate-toggle-btn').addEventListener('click', toggleSlate);
       document.getElementById('duck-btn').addEventListener('click', toggleDuck);
       document.getElementById('toggle-lt-btn').addEventListener('click', () => toggleLowerThird());
-      document.getElementById('open-monitor-btn').addEventListener('click', openProgramMonitor);
+      document.getElementById('open-monitor-btn').addEventListener('click', showMonitorSelect);
+      document.getElementById('close-monitor-select-btn').addEventListener('click', hideMonitorSelect);
+      document.getElementById('ms-this-screen-btn').addEventListener('click', chooseThisScreen);
+      document.getElementById('ms-mac-monitor-btn').addEventListener('click', choosePairedMonitor);
+      document.getElementById('ms-venue-screen-btn').addEventListener('click', choosePairedMonitor);
 
       document.getElementById('rehearsal-btn').addEventListener('click', () => {
         state.rehearsal = !state.rehearsal;
@@ -3969,7 +4050,7 @@ var qrcode = function() {
         else if (e.key === 'd' || e.key === 'D') toggleDuck();
         else if (e.key === 'l' || e.key === 'L') toggleLowerThird();
         else if (e.key === 'b' || e.key === 'B' || e.key === 'Escape') setBlackout(!state.blackout);
-        else if (e.key === 'f' || e.key === 'F') openProgramMonitor();
+        else if (e.key === 'f' || e.key === 'F') showMonitorSelect();
         else if (e.key === 'z' || e.key === 'Z') { const p = state.history.pop(); if (p !== undefined) fireCueToProgram(p, false); }
         else if (['1', '2', '3', '4'].includes(e.key)) fireSfxPad(parseInt(e.key, 10));
       });
