@@ -3548,6 +3548,9 @@ var qrcode = function() {
             curEl.style.transitionDuration = dur + 'ms'; nxtEl.style.transitionDuration = dur + 'ms';
             const onEnd = cue.autoFollow && !customCue ? () => fireCueToProgram(index + 1, true) : null;
             renderMediaInto(nxtEl, cue, onEnd);
+            const pv = nxtEl.querySelector('video:not(.deck-bg-blur)');
+            if (pv) { pv.muted = false; pv.volume = Math.min(1, Math.max(0, state.masterVol)); state.liveVideoEl = pv; }
+            setTimeout(() => { curEl.querySelectorAll('video').forEach(x => { x.muted = true; x.pause(); }); }, dur + 80);
             nxtEl.style.opacity = '1'; curEl.style.opacity = '0'; state.activeDeck = nxt;
           }
           if (cue.demoSynth) startDemoSynth(cue.demoSynth);
@@ -3722,6 +3725,7 @@ var qrcode = function() {
         state.masterVol = parseFloat(e.target.value);
         document.getElementById('master-vol-val').textContent = Math.round(state.masterVol * 100) + '%';
         if (masterGain && audioCtx) masterGain.gain.setTargetAtTime(effectiveGain(), audioCtx.currentTime, 0.04);
+        if (state.liveVideoEl) { try { state.liveVideoEl.volume = state.masterVol; } catch (e) {} }
       });
       document.getElementById('limiter-slider').addEventListener('input', (e) => {
         state.limiterCap = parseFloat(e.target.value);
